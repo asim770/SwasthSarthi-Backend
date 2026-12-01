@@ -7,6 +7,7 @@ import { connectToDatabase } from "@/lib/db/connect";
 import { User } from "@/lib/db/models/User";
 import { OtpChallengeService } from "@/lib/auth/otp/otpChallengeService";
 import { isPatientIdFormat } from "@/lib/auth/patientId";
+import { env } from "@/lib/env";
 
 export const dynamic = "force-dynamic";
 
@@ -95,11 +96,23 @@ export async function POST(request: NextRequest) {
         userAgent,
       });
     } catch (err: any) {
-      if (err.message && err.message.includes("wait")) {
+      const errMsg = err?.message || "";
+      if (
+        errMsg.includes("wait") ||
+        errMsg.includes("Too many") ||
+        errMsg.toLowerCase().includes("limit")
+      ) {
         return apiError(err, request, {
           status: 429,
           code: "RESEND_COOLDOWN_ACTIVE",
-          fallbackMessage: err.message,
+          fallbackMessage: errMsg,
+        });
+      }
+      if (env.NODE_ENV === "production") {
+        return apiError(err, request, {
+          status: 502,
+          code: "OTP_DISPATCH_FAILED",
+          fallbackMessage: "Unable to dispatch password reset verification code right now.",
         });
       }
       // Dev fallback with persisted challenge
@@ -134,7 +147,9 @@ export async function POST(request: NextRequest) {
         challengeId: challengeSummary.challengeId,
         maskedEmail: challengeSummary.maskedDestination,
         resendAvailableInSeconds: challengeSummary.resendAvailableInSeconds,
-        devOtp: challengeSummary.devOtp,
+        ...(env.NODE_ENV !== "production" && challengeSummary.devOtp
+          ? { devOtp: challengeSummary.devOtp }
+          : {}),
         message: `A 6-digit password reset code has been sent to ${challengeSummary.maskedDestination}.`,
       },
       request,

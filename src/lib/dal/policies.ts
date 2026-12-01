@@ -6,6 +6,7 @@ import {
   AuthorizationError,
 } from "./errors";
 import { validateSession } from "@/lib/auth/session";
+import { validateCsrf } from "@/lib/security/csrf";
 
 /**
  * Resolve and verify the trusted authenticated principal from server-side session
@@ -31,6 +32,19 @@ export async function requireAuthenticatedUser(
 
   if (!result.user.isActive) {
     throw new ForbiddenError("Account is inactive or suspended.");
+  }
+
+  // Enforce anti-CSRF verification on browser state-changing requests
+  const method = (request.method || "GET").toUpperCase();
+  const isStateChanging = ["POST", "PUT", "PATCH", "DELETE"].includes(method);
+  const hasOriginOrCsrf =
+    Boolean(request.headers.get("origin")) ||
+    Boolean(request.headers.get("x-csrf-token"));
+  if (isStateChanging && hasOriginOrCsrf) {
+    const isCsrfValid = validateCsrf(request, result.session.csrfSecret);
+    if (!isCsrfValid) {
+      throw new ForbiddenError("Invalid or missing anti-CSRF token in x-csrf-token header.");
+    }
   }
 
   return {

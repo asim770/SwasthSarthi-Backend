@@ -156,13 +156,14 @@ export async function listDiscoverablePatients(
   if (queryFilter && queryFilter.trim()) {
     const q = queryFilter.trim();
     assertSafeQueryInput(q);
+    const escapedQ = q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
     query.$or = [
-      { patientId: { $regex: q, $options: "i" } },
-      { name: { $regex: q, $options: "i" } },
-      { abhaAddress: { $regex: q, $options: "i" } },
-      { abhaId: { $regex: q, $options: "i" } },
-      { email: { $regex: q, $options: "i" } },
-      { phone: { $regex: q, $options: "i" } },
+      { patientId: { $regex: escapedQ, $options: "i" } },
+      { name: { $regex: escapedQ, $options: "i" } },
+      { abhaAddress: { $regex: escapedQ, $options: "i" } },
+      { abhaId: { $regex: escapedQ, $options: "i" } },
+      { email: { $regex: escapedQ, $options: "i" } },
+      { phone: { $regex: escapedQ, $options: "i" } },
     ];
   }
 

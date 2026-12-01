@@ -50,7 +50,8 @@ export async function GET(
         clinicalRecords = [];
       }
 
-      // Fetch active consents for this patient
+      const now = new Date();
+      // Fetch consents for this patient
       const consentQuery =
         principal.role === "doctor"
           ? {
@@ -64,24 +65,35 @@ export async function GET(
         .limit(20)
         .lean();
 
-      // Fetch prescriptions linked to this patient
-      prescriptions = await Prescription.find({ patientId: patientObjectId })
-        .sort({ date: -1 })
-        .limit(20)
-        .lean();
+      const hasDoctorActiveConsent =
+        principal.role === "patient" ||
+        (await ConsentArtifact.exists({
+          patientId: patientObjectId,
+          requesterDoctorId: new mongoose.Types.ObjectId(principal.id),
+          status: { $in: ["APPROVED", "GRANTED"] },
+          expiresAt: { $gt: now },
+        }));
 
-      // Fetch lab orders linked to this patient
-      labOrders = await LabOrder.find({ patientId: patientObjectId })
-        .sort({ orderDate: -1 })
-        .limit(20)
-        .lean();
+      if (hasDoctorActiveConsent) {
+        // Fetch prescriptions linked to this patient
+        prescriptions = await Prescription.find({ patientId: patientObjectId })
+          .sort({ prescribedAt: -1 })
+          .limit(20)
+          .lean();
 
-      // Fetch pharmacy dispensing events linked to this patient
-      const { DispensingEvent } = await import("@/lib/db/models/DispensingEvent");
-      dispensingEvents = await DispensingEvent.find({ patientId: patientObjectId })
-        .sort({ dispensedAt: -1 })
-        .limit(20)
-        .lean();
+        // Fetch lab orders linked to this patient
+        labOrders = await LabOrder.find({ patientId: patientObjectId })
+          .sort({ orderedAt: -1 })
+          .limit(20)
+          .lean();
+
+        // Fetch pharmacy dispensing events linked to this patient
+        const { DispensingEvent } = await import("@/lib/db/models/DispensingEvent");
+        dispensingEvents = await DispensingEvent.find({ patientId: patientObjectId })
+          .sort({ dispensedAt: -1 })
+          .limit(20)
+          .lean();
+      }
     }
 
     return apiSuccess(

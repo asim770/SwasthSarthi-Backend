@@ -5,6 +5,8 @@ import { handleCorsPreflight } from "@/lib/api/cors";
 import { connectToDatabase } from "@/lib/db/connect";
 import { User } from "@/lib/db/models/User";
 import { validateSession } from "@/lib/auth/session";
+import { validateCsrf } from "@/lib/security/csrf";
+import { getActiveGoogleClientId, getGoogleClientSecret } from "@/lib/auth/googleConfig";
 import { logAuditEvent } from "@/lib/dal/audit";
 import { env } from "@/lib/env";
 
@@ -28,10 +30,20 @@ export async function POST(request: NextRequest) {
   try {
     const sessionResult = await validateSession(request);
 
-    if (!sessionResult.user) {
+    if (!sessionResult.user || !sessionResult.session) {
       return apiError(new Error("Active authentication session required to link accounts."), request, {
         status: 401,
         code: "UNAUTHENTICATED",
+      });
+    }
+
+    const hasOriginOrCsrf =
+      Boolean(request.headers.get("origin")) ||
+      Boolean(request.headers.get("x-csrf-token"));
+    if (hasOriginOrCsrf && !validateCsrf(request, sessionResult.session.csrfSecret)) {
+      return apiError(new Error("Invalid or missing anti-CSRF token."), request, {
+        status: 403,
+        code: "CSRF_VERIFICATION_FAILED",
       });
     }
 
@@ -60,8 +72,8 @@ export async function POST(request: NextRequest) {
       const tokenUrl = "https://oauth2.googleapis.com/token";
       const params = new URLSearchParams({
         code,
-        client_id: env.GOOGLE_CLIENT_ID || "",
-        client_secret: env.GOOGLE_CLIENT_SECRET || "",
+        client_id: getActiveGoogleClientId(),
+        client_secret: getGoogleClientSecret(),
         redirect_uri: env.GOOGLE_REDIRECT_URI || "http://localhost:3000/api/auth/callback/google",
         grant_type: "authorization_code",
       });
@@ -96,6 +108,12 @@ export async function POST(request: NextRequest) {
 
     const isMockToken = tokenToVerify.startsWith("mock-google-token");
     if (isMockToken) {
+      if (env.NODE_ENV === "production") {
+        return apiError(new Error("Mock Google credentials are disabled in production."), request, {
+          status: 401,
+          code: "INVALID_GOOGLE_TOKEN",
+        });
+      }
       if (tokenToVerify.includes(":")) {
         const parts = tokenToVerify.split(":");
         googleSub = parts[1] || "mock-sub-123456";

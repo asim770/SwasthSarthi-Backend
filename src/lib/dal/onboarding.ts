@@ -79,7 +79,12 @@ export async function registerInstitution(
   principal: AuthenticatedPrincipal,
   input: RegisterInstitutionInput
 ): Promise<IFacility> {
-  // Admins or facility representatives can register; status defaults to PENDING
+  // Admins or facility/clinical representatives can register; patients are blocked
+  requireAllowedRole(
+    principal,
+    ["admin", "doctor", "laboratory", "pharmacy"],
+    "Patients are not authorized to register healthcare facilities."
+  );
   await connectToDatabase();
 
   if (!input.name || !input.facilityId || !input.type) {

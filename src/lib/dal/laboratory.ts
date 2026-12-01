@@ -67,12 +67,9 @@ export async function createLaboratoryOrder(
   assertSafeIdentifier(input.patientId, "patientId");
   await connectToDatabase();
 
-  if (!mongoose.isValidObjectId(input.patientId)) {
-    throw new InvalidQueryError("Invalid patient identifier format.");
-  }
-
-  const patient = await User.findById(input.patientId);
-  if (!patient || !patient.isActive || patient.role !== "patient") {
+  const { resolvePatientUser } = await import("./patients");
+  const patient = await resolvePatientUser(input.patientId);
+  if (!patient.isActive || patient.role !== "patient") {
     throw new NotFoundError("Target patient does not exist or account is inactive.");
   }
 
@@ -80,7 +77,7 @@ export async function createLaboratoryOrder(
   const activeConsent = await ConsentArtifact.findOne({
     patientId: patient._id,
     requesterDoctorId: principal.id,
-    status: "GRANTED",
+    status: { $in: ["APPROVED", "GRANTED"] },
     expiresAt: { $gt: new Date() },
   });
 

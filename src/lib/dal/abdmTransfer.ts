@@ -387,6 +387,11 @@ export async function getAuthorizedFhirBundle(
   bundleId: string
 ): Promise<FhirBundle> {
   assertDenyAdminClinicalAccess(principal, "FHIR Bundle details");
+  requireAllowedRole(
+    principal,
+    ["patient", "doctor"],
+    "Only patients and authorized doctors may access FHIR bundles."
+  );
   assertSafeIdentifier(bundleId, "bundleId");
   await connectToDatabase();
 
@@ -397,10 +402,11 @@ export async function getAuthorizedFhirBundle(
     if (principal.role === "patient" && cached.patientId.toString() !== principal.id) {
       throw new ForbiddenError("Access denied. You may only view your own FHIR records.");
     }
-    // Check doctor consent
+    // Check doctor consent (must belong to requesting doctor)
     if (principal.role === "doctor") {
       const activeConsent = await ConsentArtifact.findOne({
         consentId: cached.consentId,
+        requesterDoctorId: new mongoose.Types.ObjectId(principal.id),
         status: { $in: ["APPROVED", "GRANTED"] },
         expiresAt: { $gt: new Date() },
       });

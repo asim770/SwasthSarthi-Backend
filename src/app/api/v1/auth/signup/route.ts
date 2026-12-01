@@ -10,6 +10,7 @@ import { logAuditEvent } from "@/lib/dal/audit";
 import { hashPassword } from "@/lib/security/crypto";
 import { generateUniquePatientId } from "@/lib/auth/patientId";
 import { OtpChallengeService } from "@/lib/auth/otp/otpChallengeService";
+import { env } from "@/lib/env";
 
 export const dynamic = "force-dynamic";
 
@@ -384,7 +385,9 @@ export async function POST(request: NextRequest) {
         challengeId: challengeSummary.challengeId,
         maskedEmail: challengeSummary.maskedDestination,
         resendAvailableInSeconds: challengeSummary.resendAvailableInSeconds,
-        devOtp: challengeSummary.devOtp,
+        ...(env.NODE_ENV !== "production" && challengeSummary.devOtp
+          ? { devOtp: challengeSummary.devOtp }
+          : {}),
         user: {
           id: newUser._id.toString(),
           patientId: newUser.patientId,

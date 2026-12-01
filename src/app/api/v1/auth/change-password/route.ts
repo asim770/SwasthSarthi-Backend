@@ -5,6 +5,7 @@ import { handleCorsPreflight } from "@/lib/api/cors";
 import { connectToDatabase } from "@/lib/db/connect";
 import { User } from "@/lib/db/models/User";
 import { validateSession } from "@/lib/auth/session";
+import { validateCsrf } from "@/lib/security/csrf";
 import { verifyPassword, hashPassword } from "@/lib/security/crypto";
 import { logAuditEvent } from "@/lib/dal/audit";
 
@@ -34,10 +35,20 @@ export async function POST(request: NextRequest) {
   try {
     const sessionResult = await validateSession(request);
 
-    if (!sessionResult.user) {
+    if (!sessionResult.user || !sessionResult.session) {
       return apiError(new Error("Active authentication session required."), request, {
         status: 401,
         code: "UNAUTHENTICATED",
+      });
+    }
+
+    const hasOriginOrCsrf =
+      Boolean(request.headers.get("origin")) ||
+      Boolean(request.headers.get("x-csrf-token"));
+    if (hasOriginOrCsrf && !validateCsrf(request, sessionResult.session.csrfSecret)) {
+      return apiError(new Error("Invalid or missing anti-CSRF token."), request, {
+        status: 403,
+        code: "CSRF_VERIFICATION_FAILED",
       });
     }
 

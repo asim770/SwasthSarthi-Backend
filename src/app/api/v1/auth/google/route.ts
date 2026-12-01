@@ -138,6 +138,12 @@ export async function POST(request: NextRequest) {
     const isMockToken = tokenToVerify.startsWith("mock-google-token");
 
     if (isMockToken) {
+      if (env.NODE_ENV === "production") {
+        return apiError(new Error("Mock Google credentials are disabled in production."), request, {
+          status: 401,
+          code: "INVALID_GOOGLE_TOKEN",
+        });
+      }
       if (tokenToVerify.includes(":")) {
         const parts = tokenToVerify.split(":");
         googlePayload = {

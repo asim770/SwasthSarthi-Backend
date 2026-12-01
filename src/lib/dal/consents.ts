@@ -564,6 +564,22 @@ export async function denyConsent(
     metadata: { reason },
   });
 
+  // Notify requesting doctor of denial
+  const requestingDoc = await User.findById(consent.requesterDoctorId);
+  if (requestingDoc) {
+    await createNotification({
+      recipientId: requestingDoc._id,
+      recipientAbha: requestingDoc.abhaAddress,
+      recipientRole: "doctor",
+      category: "CONSENT",
+      title: "Consent Request Denied",
+      message: `Patient ${principal.name} declined your access request for ${consent.purpose}.`,
+      relatedResourceId: consent.consentId,
+      relatedResourceType: "ConsentArtifact",
+      idempotencyKey: `notif-consent-deny-${consent.consentId}`,
+    }).catch(() => {});
+  }
+
   return updatedConsent;
 }
 
@@ -657,6 +673,22 @@ export async function revokeConsent(
     outcome: "ALLOWED",
     metadata: { reason },
   });
+
+  // Notify requesting doctor of revocation
+  const requestingDoc = await User.findById(consent.requesterDoctorId);
+  if (requestingDoc) {
+    await createNotification({
+      recipientId: requestingDoc._id,
+      recipientAbha: requestingDoc.abhaAddress,
+      recipientRole: "doctor",
+      category: "CONSENT",
+      title: "Patient Consent Revoked",
+      message: `Patient ${principal.name} revoked your active consent for ${consent.purpose}.`,
+      relatedResourceId: consent.consentId,
+      relatedResourceType: "ConsentArtifact",
+      idempotencyKey: `notif-consent-revoke-${consent.consentId}`,
+    }).catch(() => {});
+  }
 
   return updatedConsent;
 }

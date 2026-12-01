@@ -15,13 +15,20 @@ const updateConsentSchema = z
     decision: z.string().optional(),
     note: z.string().optional(),
   })
+  .superRefine((data, ctx) => {
+    const raw = (data.status || data.decision || "").trim().toUpperCase();
+    if (!["APPROVED", "GRANTED", "DENIED", "REJECTED", "REVOKED"].includes(raw)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["status"],
+        message: "Consent status must be one of APPROVED, GRANTED, DENIED, REJECTED, or REVOKED.",
+      });
+    }
+  })
   .transform((data) => {
-    let raw = (data.status || data.decision || "").toUpperCase();
+    let raw = (data.status || data.decision || "").trim().toUpperCase();
     if (raw === "APPROVED") raw = "GRANTED";
     if (raw === "REJECTED") raw = "DENIED";
-    if (!["GRANTED", "DENIED", "REVOKED"].includes(raw)) {
-      raw = "GRANTED";
-    }
     return { status: raw as "GRANTED" | "DENIED" | "REVOKED" };
   });
 
