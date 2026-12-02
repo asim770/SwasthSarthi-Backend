@@ -11,6 +11,7 @@ const createRecordSchema = z.object({
         "Immunization",
         "Observation",
         "MedicationRequest",
+        "DocumentReference",
     ]),
     date: z.string().regex(/^\d{4}-\d{2}-\d{2}/, "Format: YYYY-MM-DD"),
     providerFacility: z.string().optional(),

@@ -221,7 +221,10 @@ export async function createHealthRecord(principal, input) {
             throw new ConsentRequiredError("Active consent required to create clinical records for this patient.");
         }
     }
-    const recordId = `REC-${new Date().getFullYear()}-${Math.floor(100 + Math.random() * 900)}`;
+    const recordId = `REC-${new Date().getFullYear()}-${Date.now().toString(36).toUpperCase()}-${Math.floor(100 + Math.random() * 900)}`;
+    const suppliedDoctorName = typeof input.clinicalData?.doctorName === "string"
+        ? input.clinicalData.doctorName.trim()
+        : "";
     const record = await HealthRecord.create({
         recordId,
         patientId: patientObjectId,
@@ -229,7 +232,9 @@ export async function createHealthRecord(principal, input) {
         resourceType: input.resourceType,
         date: new Date(input.date),
         providerFacility: input.providerFacility || principal.facility || "SwasthSaarthi Personal Health Vault",
-        doctorName: principal.role === "doctor" ? principal.name : "Self-Reported / Patient Upload",
+        doctorName: principal.role === "doctor"
+            ? principal.name
+            : suppliedDoctorName || "Self-Reported / Patient Upload",
         doctorId: principal.role === "doctor" ? new mongoose.Types.ObjectId(principal.id) : undefined,
         status: "final",
         summary: input.summary.trim(),
