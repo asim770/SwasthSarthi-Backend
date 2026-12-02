@@ -61,6 +61,7 @@ export async function GET(
           : { patientId: patientObjectId };
 
       consents = await ConsentArtifact.find(consentQuery)
+        .populate("requesterDoctorId", "name specialization facility")
         .sort({ createdAt: -1 })
         .limit(20)
         .lean();

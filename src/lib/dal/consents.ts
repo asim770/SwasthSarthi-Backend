@@ -334,7 +334,9 @@ export async function createConsentRequest(
     relatedResourceId: consent.consentId,
     relatedResourceType: "ConsentArtifact",
     idempotencyKey: `notif-consent-req-${consent.consentId}`,
-  }).catch(() => {});
+  }).catch((err) => {
+    console.error("Consent notification error:", err);
+  });
 
   return consent;
 }
@@ -468,7 +470,9 @@ export async function approveConsent(
       relatedResourceId: consent.consentId,
       relatedResourceType: "ConsentArtifact",
       idempotencyKey: `notif-consent-appr-${consent.consentId}`,
-    }).catch(() => {});
+    }).catch((err) => {
+      console.error("Consent notification error:", err);
+    });
   }
 
   return updatedConsent;
@@ -577,7 +581,9 @@ export async function denyConsent(
       relatedResourceId: consent.consentId,
       relatedResourceType: "ConsentArtifact",
       idempotencyKey: `notif-consent-deny-${consent.consentId}`,
-    }).catch(() => {});
+    }).catch((err) => {
+      console.error("Consent notification error:", err);
+    });
   }
 
   return updatedConsent;
@@ -687,7 +693,9 @@ export async function revokeConsent(
       relatedResourceId: consent.consentId,
       relatedResourceType: "ConsentArtifact",
       idempotencyKey: `notif-consent-revoke-${consent.consentId}`,
-    }).catch(() => {});
+    }).catch((err) => {
+      console.error("Consent notification error:", err);
+    });
   }
 
   return updatedConsent;
