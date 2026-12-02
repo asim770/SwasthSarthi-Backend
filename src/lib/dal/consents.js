@@ -11,7 +11,6 @@ export const VALID_HI_TYPES = [
     "DiagnosticReport",
     "Observation",
     "MedicationRequest",
-    "MedicationDispense",
     "Encounter",
     "Immunization",
     "DocumentReference",

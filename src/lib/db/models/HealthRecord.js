@@ -27,7 +27,6 @@ const HealthRecordSchema = new Schema({
             "Immunization",
             "Observation",
             "MedicationRequest",
-            "MedicationDispense",
             "DocumentReference",
             "ServiceRequest",
             "Patient",

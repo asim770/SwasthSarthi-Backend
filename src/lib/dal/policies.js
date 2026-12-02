@@ -49,7 +49,7 @@ export async function requireAuthenticatedUser(request) {
  * Assert that a professional/organization is approved by admin before operational access
  */
 export function assertPractitionerApproved(principal, context = "operational clinical workflows") {
-    if (["doctor", "laboratory", "pharmacy"].includes(principal.role)) {
+    if (["doctor", "laboratory"].includes(principal.role)) {
         if (principal.verificationStatus && principal.verificationStatus !== "APPROVED") {
             throw new ForbiddenError(`Account verification pending: Your ${principal.role} account is currently ${principal.verificationStatus}. You cannot access ${context} until approved by an administrator.`);
         }
@@ -112,18 +112,4 @@ export function assertDenyAdminClinicalAccess(principal, context = "clinical hea
 export function assertLabOrderScope(principal, orderTargetFacility) {
     requireAllowedRole(principal, ["laboratory"], "Only laboratories may access test orders.");
     assertFacilityMembership(principal, orderTargetFacility);
-}
-/**
- * Verify pharmacy dispensation scope
- */
-export function assertPharmacyScope(principal, prescriptionFacility) {
-    requireAllowedRole(principal, ["pharmacy"], "Only pharmacies may dispense prescriptions.");
-    if (prescriptionFacility && principal.facility) {
-        // If prescription is constrained to a facility
-        const userFac = principal.facility.trim().toLowerCase();
-        const rxFac = prescriptionFacility.trim().toLowerCase();
-        if (userFac !== rxFac && !userFac.includes("hub") && !rxFac.includes("hub")) {
-            throw new ForbiddenError(`Cross-facility prescription dispensation denied. Prescribed for '${prescriptionFacility}'.`);
-        }
-    }
 }

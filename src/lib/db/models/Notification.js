@@ -36,7 +36,6 @@ const NotificationSchema = new Schema({
             "ONBOARDING",
             "SECURITY",
             "CONSULTATION",
-            "DISPENSE",
         ],
         index: true,
     },

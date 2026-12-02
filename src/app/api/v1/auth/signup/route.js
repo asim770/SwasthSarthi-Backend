@@ -14,7 +14,7 @@ export const dynamic = "force-dynamic";
 const signupSchema = z
     .object({
     role: z
-        .enum(["patient", "doctor", "laboratory", "pharmacy"])
+        .enum(["patient", "doctor", "laboratory"])
         .optional()
         .default("patient"),
     name: z
@@ -51,7 +51,7 @@ const signupSchema = z
     specialization: z.string().max(100).optional(),
     registrationNumber: z.string().max(100).optional(),
     hospitalOrClinicName: z.string().max(150).optional(),
-    // Organization (Lab / Pharmacy) fields
+    // Organization (Laboratory) fields
     organizationName: z.string().max(150).optional(),
     authorizedRepresentative: z.string().max(100).optional(),
     address: z.string().max(250).optional(),
@@ -65,9 +65,9 @@ export async function OPTIONS(request) {
 }
 /**
  * POST /api/v1/auth/signup & POST /api/v1/auth/register
- * Role-based registration for Patient, Doctor, Laboratory, and Pharmacy accounts.
+ * Role-based registration for Patient, Doctor, and Laboratory accounts.
  * - Patients: assigned permanent unique Patient ID (SS-PAT-XXXXXX), email OTP verification challenge.
- * - Doctors / Labs / Pharmacies: created in PENDING status for administrator review and approval.
+ * - Doctors / Labs: created in PENDING status for administrator review and approval.
  */
 export async function POST(request) {
     try {
@@ -102,8 +102,8 @@ export async function POST(request) {
         const normalizedPhone = phone && phone.trim().length >= 8
             ? phone.trim()
             : `+91-${crypto.randomInt(6000000000, 9999999999)}`;
-        // Handle Doctor, Laboratory, and Pharmacy registration (Pending admin approval)
-        if (role === "doctor" || role === "laboratory" || role === "pharmacy") {
+        // Handle Doctor and Laboratory registration (Pending admin approval)
+        if (role === "doctor" || role === "laboratory") {
             const facilityName = role === "doctor"
                 ? hospitalOrClinicName || "Primary Health Center"
                 : organizationName || name || `${role.toUpperCase()} Facility`;
@@ -142,12 +142,12 @@ export async function POST(request) {
                     },
                 ],
             });
-            // If laboratory or pharmacy, also register in Facility collection in PENDING state
-            if (role === "laboratory" || role === "pharmacy") {
+            // If laboratory, also register in Facility collection in PENDING state
+            if (role === "laboratory") {
                 try {
                     const { Facility } = await import("@/lib/db/models/Facility");
-                    const facType = role === "laboratory" ? "LABORATORY" : "PHARMACY";
-                    const facId = `${role === "laboratory" ? "LAB" : "PHARM"}-${Date.now().toString(36).toUpperCase()}`;
+                    const facType = "LABORATORY";
+                    const facId = `LAB-${Date.now().toString(36).toUpperCase()}`;
                     await Facility.create({
                         facilityId: facId,
                         name: facilityName,
@@ -196,9 +196,7 @@ export async function POST(request) {
                 const { sendHealthcareEventNotification } = await import("@/lib/services/notificationService");
                 const eventType = role === "doctor"
                     ? "DOCTOR_REGISTERED"
-                    : role === "laboratory"
-                        ? "LABORATORY_REGISTERED"
-                        : "PHARMACY_REGISTERED";
+                    : "LABORATORY_REGISTERED";
                 await sendHealthcareEventNotification({
                     type: eventType,
                     actorName: name,

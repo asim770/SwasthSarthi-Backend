@@ -45,7 +45,7 @@ const FacilitySchema = new Schema({
     type: {
         type: String,
         required: true,
-        enum: ["HOSPITAL", "LABORATORY", "PHARMACY", "CLINIC"],
+        enum: ["HOSPITAL", "LABORATORY", "CLINIC"],
         index: true,
     },
     status: {

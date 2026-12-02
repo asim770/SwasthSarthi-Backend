@@ -18,7 +18,7 @@ export async function listUsersForAdmin(principal, options) {
     const query = {};
     if (options?.role && options.role.toUpperCase() !== "ALL") {
         const roleLower = options.role.toLowerCase();
-        const validRoles = ["patient", "doctor", "laboratory", "pharmacy", "admin"];
+        const validRoles = ["patient", "doctor", "laboratory", "admin"];
         if (validRoles.includes(roleLower)) {
             query.role = roleLower;
         }

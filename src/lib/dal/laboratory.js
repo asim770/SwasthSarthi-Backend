@@ -516,10 +516,15 @@ export async function getLaboratorySubmittedReports(principal) {
             date: hr.date ? hr.date.toISOString() : new Date().toISOString(),
             recordDate: hr.date ? hr.date.toISOString() : new Date().toISOString(),
             status: hr.status,
+            testCategory: hr.clinicalData?.testCategory,
+            technicianName: hr.clinicalData?.technicianName,
+            laboratoryName: hr.clinicalData?.laboratoryName || hr.providerFacility,
             observations: hr.clinicalData?.observations || [],
             testResults: hr.clinicalData?.testResults || {},
+            documentAttachment: hr.clinicalData?.documentAttachment,
             pdfAttachment: hr.clinicalData?.pdfAttachment,
             notes: hr.clinicalData?.notes,
+            details: hr.clinicalData || {},
             fhirResource: hr.clinicalData,
         });
     }
@@ -566,6 +571,19 @@ export async function uploadDirectLaboratoryReport(principal, input) {
     const summary = input.summary?.trim() ||
         input.notes?.trim() ||
         `${input.testName} completed successfully with verified clinical parameters.`;
+    const rawObservations = Array.isArray(input.observations) && input.observations.length > 0
+        ? input.observations
+        : Array.isArray(input.results)
+            ? input.results
+            : [];
+    const normalizedObservations = rawObservations.map((item, idx) => ({
+        code: item.code || `LAB-PARAM-${idx + 1}`,
+        name: item.name,
+        value: item.value,
+        unit: item.unit || "",
+        referenceRange: item.referenceRange || "",
+        interpretation: item.interpretation || "Normal",
+    }));
     const healthRecord = await HealthRecord.create({
         recordId: reportRecordId,
         patientId: patient._id,
@@ -581,12 +599,14 @@ export async function uploadDirectLaboratoryReport(principal, input) {
         clinicalData: {
             testName: input.testName,
             testCategory: input.testCategory || "Diagnostic Pathology",
-            observations: input.observations || [],
+            testDate: now.toISOString().split("T")[0],
+            observations: normalizedObservations,
             testResults: input.testResults || {},
             technicianName: input.technicianName || principal.name,
             laboratoryName: facility,
-            pdfAttachment: input.pdfAttachment,
-            notes: input.notes,
+            documentAttachment: input.documentAttachment || undefined,
+            pdfAttachment: input.pdfAttachment || input.documentAttachment?.title || undefined,
+            notes: input.notes || undefined,
             orderId: input.orderId,
             patientId: patient.patientId,
             patientName: patient.name,
@@ -614,7 +634,7 @@ export async function uploadDirectLaboratoryReport(principal, input) {
                 code: { text: input.testName },
                 subject: { display: patient.name, reference: `Patient/${patient.patientId}` },
                 conclusion: summary,
-                result: input.observations || [],
+                result: normalizedObservations,
             },
             isMockData: false,
         });

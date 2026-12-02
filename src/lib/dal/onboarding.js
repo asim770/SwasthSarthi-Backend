@@ -30,7 +30,7 @@ export function mockRegistryVerificationCheck(identifier, type) {
  */
 export async function registerInstitution(principal, input) {
     // Admins or facility/clinical representatives can register; patients are blocked
-    requireAllowedRole(principal, ["admin", "doctor", "laboratory", "pharmacy"], "Patients are not authorized to register healthcare facilities.");
+    requireAllowedRole(principal, ["admin", "doctor", "laboratory"], "Patients are not authorized to register healthcare facilities.");
     await connectToDatabase();
     if (!input.name || !input.facilityId || !input.type) {
         throw new ValidationError("Facility name, type, and identifier are required.");
@@ -118,6 +118,7 @@ export async function reviewInstitution(principal, facilityId, input) {
     }
     const previousStatus = facility.status;
     const newStatus = input.decision;
+    const finalReason = (input.reason && input.reason.trim()) || "Reviewed and processed by administrator.";
     // Validate state transitions
     if (previousStatus === newStatus) {
         throw new ValidationError(`Facility is already in state '${newStatus}'.`);
@@ -126,16 +127,53 @@ export async function reviewInstitution(principal, facilityId, input) {
     facility.verifiedBy = new mongoose.Types.ObjectId(principal.id);
     facility.verifiedByName = principal.name;
     facility.verifiedAt = new Date();
-    facility.statusReason = input.reason.trim();
+    facility.statusReason = finalReason;
     facility.changeHistory.push({
         fromStatus: previousStatus,
         toStatus: newStatus,
         changedBy: new mongoose.Types.ObjectId(principal.id),
         changedByName: principal.name,
         changedAt: new Date(),
-        reason: input.reason.trim(),
+        reason: finalReason,
     });
     await facility.save();
+    // Synchronize the self-registered laboratory account linked to this facility
+    if (facility.registeredBy) {
+        const regUser = await User.findById(facility.registeredBy);
+        if (regUser &&
+            regUser.role === "laboratory" &&
+            regUser.verificationStatus !== newStatus) {
+            const userPrevStatus = regUser.verificationStatus || "PENDING";
+            regUser.verificationStatus = newStatus;
+            regUser.accountStatus = newStatus === "APPROVED" ? "active" : "suspended";
+            regUser.isActive = newStatus === "APPROVED";
+            regUser.verifiedBy = new mongoose.Types.ObjectId(principal.id);
+            regUser.verifiedByName = principal.name;
+            regUser.verifiedAt = new Date();
+            regUser.statusReason = finalReason;
+            regUser.verificationHistory.push({
+                fromStatus: userPrevStatus,
+                toStatus: newStatus,
+                changedBy: new mongoose.Types.ObjectId(principal.id),
+                changedByName: principal.name,
+                changedAt: new Date(),
+                reason: finalReason,
+            });
+            await regUser.save();
+            try {
+                const { sendHealthcareEventNotification } = await import("@/lib/services/notificationService");
+                await sendHealthcareEventNotification({
+                    type: "PRACTITIONER_REVIEWED",
+                    targetUserId: regUser._id,
+                    status: newStatus,
+                    metadata: { reason: finalReason },
+                });
+            }
+            catch (notifErr) {
+                console.warn("Institution user notification notice:", notifErr);
+            }
+        }
+    }
     await logAuditEvent({
         action: `INSTITUTION_${newStatus}`,
         principal,
@@ -145,7 +183,7 @@ export async function reviewInstitution(principal, facilityId, input) {
         metadata: {
             fromStatus: previousStatus,
             toStatus: newStatus,
-            reason: input.reason,
+            reason: finalReason,
         },
     });
     return facility;
@@ -157,7 +195,7 @@ export async function listPractitionerVerifications(principal, statusFilter) {
     requireAllowedRole(principal, ["admin"], "Only administrators may inspect practitioner verification queues.");
     await connectToDatabase();
     const query = {
-        role: { $in: ["doctor", "laboratory", "pharmacy"] },
+        role: { $in: ["doctor", "laboratory"] },
     };
     if (statusFilter && statusFilter !== "ALL") {
         query.verificationStatus = statusFilter;
@@ -189,6 +227,7 @@ export async function reviewPractitioner(principal, targetUserId, input) {
     }
     const previousStatus = user.verificationStatus || "PENDING";
     const newStatus = input.decision;
+    const finalReason = (input.reason && input.reason.trim()) || "Reviewed and processed by administrator.";
     if (previousStatus === newStatus) {
         throw new ValidationError(`Practitioner is already in status '${newStatus}'.`);
     }
@@ -196,7 +235,7 @@ export async function reviewPractitioner(principal, targetUserId, input) {
     user.verifiedBy = new mongoose.Types.ObjectId(principal.id);
     user.verifiedByName = principal.name;
     user.verifiedAt = new Date();
-    user.statusReason = input.reason.trim();
+    user.statusReason = finalReason;
     // If practitioner is suspended or rejected, set isActive to false
     if (newStatus === "SUSPENDED" || newStatus === "REJECTED") {
         user.isActive = false;
@@ -210,7 +249,7 @@ export async function reviewPractitioner(principal, targetUserId, input) {
         changedBy: new mongoose.Types.ObjectId(principal.id),
         changedByName: principal.name,
         changedAt: new Date(),
-        reason: input.reason.trim(),
+        reason: finalReason,
     });
     await user.save();
     // If practitioner is associated with a facility, harmonize the facility verification status
@@ -258,7 +297,7 @@ export async function reviewPractitioner(principal, targetUserId, input) {
             practitionerRole: user.role,
             fromStatus: previousStatus,
             toStatus: newStatus,
-            reason: input.reason,
+            reason: finalReason,
         },
     });
     // Notify practitioner of verification decision
@@ -268,7 +307,7 @@ export async function reviewPractitioner(principal, targetUserId, input) {
             type: "PRACTITIONER_REVIEWED",
             targetUserId: user._id,
             status: newStatus,
-            metadata: { reason: input.reason },
+            metadata: { reason: finalReason },
         });
     }
     catch (notifErr) {

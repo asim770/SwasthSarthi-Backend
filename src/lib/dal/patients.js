@@ -74,8 +74,8 @@ export async function getPatientProfile(principal, targetPatientId) {
             createdAt: patient.createdAt,
         };
     }
-    if (principal.role === "laboratory" || principal.role === "pharmacy") {
-        // Minimum necessary for specimen/dispensation intake
+    if (principal.role === "laboratory") {
+        // Minimum necessary for diagnostic order intake
         return {
             _id: patient._id,
             patientId: patient.patientId,

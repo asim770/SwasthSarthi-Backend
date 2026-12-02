@@ -52,30 +52,8 @@ export async function sendHealthcareEventNotification(event) {
             }
             break;
         }
-        case "PHARMACY_REGISTERED": {
-            // Intended recipient: Authorized Administrators ONLY
-            const admins = await User.find({ role: "admin", isActive: true });
-            for (const admin of admins) {
-                const pharmId = event.targetUserId?.toString() || "unknown";
-                const facilityName = event.facility || event.actorName || "Pharmacy Facility";
-                const res = await dispatchNotification({
-                    recipientId: admin._id,
-                    recipientRole: "admin",
-                    recipientAbha: admin.abhaAddress || admin.email || "",
-                    category: "ONBOARDING",
-                    title: "New Pharmacy Registration",
-                    message: `A new pharmacy facility '${facilityName}' has registered and requires administrator review.`,
-                    relatedResourceId: pharmId,
-                    relatedResourceType: "User",
-                    idempotencyKey: `notif-pharm-reg-${pharmId}-${admin._id}`,
-                    metadata: { facilityName, ...event.metadata },
-                });
-                createdNotifications.push(res.notification);
-            }
-            break;
-        }
         case "PRACTITIONER_REVIEWED": {
-            // Intended recipient: That specific practitioner (Doctor, Lab, or Pharmacy)
+            // Intended recipient: That specific practitioner (Doctor or Laboratory)
             if (!event.targetUserId)
                 break;
             const targetUser = await User.findById(event.targetUserId);
@@ -160,29 +138,6 @@ export async function sendHealthcareEventNotification(event) {
                     relatedResourceId: event.resourceId,
                     relatedResourceType: "MedicationRequest",
                     idempotencyKey: `notif-presc-${event.resourceId || Date.now()}`,
-                    metadata: event.metadata,
-                });
-                createdNotifications.push(res.notification);
-            }
-            break;
-        }
-        case "PRESCRIPTION_DISPENSED": {
-            // Intended recipient: Relevant patient
-            if (!event.targetPatientId)
-                break;
-            const patient = await User.findById(event.targetPatientId);
-            if (patient) {
-                const pharmacyName = event.facility || "Pharmacy";
-                const res = await dispatchNotification({
-                    recipientId: patient._id,
-                    recipientRole: "patient",
-                    recipientAbha: patient.abhaAddress || patient.patientId || "",
-                    category: "DISPENSE",
-                    title: "Medicine Dispensed",
-                    message: `Your prescription has been dispensed by ${pharmacyName}.`,
-                    relatedResourceId: event.resourceId,
-                    relatedResourceType: "MedicationDispense",
-                    idempotencyKey: `notif-dispense-${event.resourceId || Date.now()}`,
                     metadata: event.metadata,
                 });
                 createdNotifications.push(res.notification);

@@ -45,9 +45,6 @@ export function extractResourceDate(res) {
         case "MedicationRequest":
             rawDate = res.authoredOn;
             break;
-        case "MedicationDispense":
-            rawDate = res.whenHandedOver || res.whenPrepared;
-            break;
         case "Immunization":
             rawDate = res.occurrenceDateTime;
             break;
@@ -152,19 +149,6 @@ export function summarizeFhirResource(res) {
             }
             else {
                 summary = "Medication prescribed according to clinical protocol.";
-            }
-            break;
-        }
-        case "MedicationDispense": {
-            category = "Pharmacy Fulfillment";
-            const med = res.medicationCodeableConcept;
-            title = sanitizeClinicalString(med?.text || med?.coding?.[0]?.display || "Medication Dispensed");
-            const qty = res.quantity;
-            if (qty?.value) {
-                summary = `Dispensed: ${qty.value} ${sanitizeClinicalString(qty.unit || "units")}`;
-            }
-            else {
-                summary = "Prescription medication dispensed by authorized pharmacy.";
             }
             break;
         }

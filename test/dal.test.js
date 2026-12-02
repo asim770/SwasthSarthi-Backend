@@ -7,7 +7,7 @@ import { ConsentArtifact } from "@/lib/db/models/ConsentArtifact";
 import { AuditLog } from "@/lib/db/models/AuditLog";
 import { seedDemoIdentities } from "@/lib/db/seed";
 import { createSession } from "@/lib/auth/session";
-import { getPatientProfile, getHealthRecordsForPatient, getHealthRecordById, evaluateConsent, getLaboratoryOrders, getLaboratoryOrderById, getEligiblePrescriptions, assertSafeQueryInput, ForbiddenError, ConsentRequiredError, InvalidQueryError, } from "@/lib/dal";
+import { getPatientProfile, getHealthRecordsForPatient, getHealthRecordById, evaluateConsent, getLaboratoryOrders, getLaboratoryOrderById, assertSafeQueryInput, ForbiddenError, ConsentRequiredError, InvalidQueryError, } from "@/lib/dal";
 // Import Route Handlers for API layer integration testing
 import { GET as getRecordsRoute } from "@/app/api/v1/records/route";
 import { GET as getPatientRoute } from "@/app/api/v1/patients/[id]/route";
@@ -17,13 +17,11 @@ describe("SwasthSaarthi — Step 5: Secure DAL and Role-Based Access Control Sui
     let otherPatientUser;
     let doctorUser;
     let labUser;
-    let pharmacyUser;
     let adminUser;
     let patientPrincipal;
     let otherPatientPrincipal;
     let doctorPrincipal;
     let labPrincipal;
-    let pharmacyPrincipal;
     let adminPrincipal;
     let patientSessionCookie;
     let doctorSessionCookie;
@@ -53,9 +51,8 @@ describe("SwasthSaarthi — Step 5: Secure DAL and Role-Based Access Control Sui
         otherPatientUser = secondPatient;
         doctorUser = (await User.findOne({ abhaAddress: "dr.ananya@hpr.sbx" }));
         labUser = (await User.findOne({ abhaAddress: "max.lab@hfr.sbx" }));
-        pharmacyUser = (await User.findOne({ abhaAddress: "apollo.rx@hfr.sbx" }));
         adminUser = (await User.findOne({ abhaAddress: "admin.neha@swasth.sbx" }));
-        assert.ok(patientUser && doctorUser && labUser && pharmacyUser && adminUser);
+        assert.ok(patientUser && doctorUser && labUser && adminUser);
         // Set up isolated test consents required for tests 4, 5, 6
         await ConsentArtifact.deleteMany({ patientId: patientUser._id, requesterDoctorId: doctorUser._id });
         await ConsentArtifact.create({
@@ -138,16 +135,6 @@ describe("SwasthSaarthi — Step 5: Secure DAL and Role-Based Access Control Sui
             isActive: true,
             facility: labUser.facility,
             sessionId: "session-test-lab",
-        };
-        pharmacyPrincipal = {
-            id: pharmacyUser._id.toString(),
-            abhaId: pharmacyUser.abhaId,
-            abhaAddress: pharmacyUser.abhaAddress,
-            name: pharmacyUser.name,
-            role: "pharmacy",
-            isActive: true,
-            facility: pharmacyUser.facility,
-            sessionId: "session-test-pharmacy",
         };
         adminPrincipal = {
             id: adminUser._id.toString(),
@@ -267,20 +254,7 @@ describe("SwasthSaarthi — Step 5: Secure DAL and Role-Based Access Control Sui
             return true;
         });
     });
-    it("8. Pharmacy cannot access laboratory reports or general history", async () => {
-        await assert.rejects(async () => {
-            await getHealthRecordsForPatient(pharmacyPrincipal, patientUser._id.toString());
-        }, (err) => {
-            assert.ok(err instanceof ForbiddenError);
-            assert.match(err.message, /not authorized to browse general clinical records/i);
-            return true;
-        });
-        // But Pharmacy CAN view eligible prescriptions
-        const rxList = await getEligiblePrescriptions(pharmacyPrincipal);
-        assert.ok(rxList.length > 0);
-        assert.strictEqual(rxList[0].status, "ACTIVE");
-    });
-    it("9. Administrator cannot read FHIR resources or clinical contents", async () => {
+    it("8. Administrator cannot read FHIR resources or clinical contents", async () => {
         // Admin attempting to read patient clinical records
         await assert.rejects(async () => {
             await getHealthRecordsForPatient(adminPrincipal, patientUser._id.toString());

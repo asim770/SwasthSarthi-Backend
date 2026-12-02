@@ -6,7 +6,6 @@ export * from "./patients";
 export * from "./consents";
 export * from "./records";
 export * from "./laboratory";
-export * from "./pharmacy";
 export * from "./admin";
 export * from "./handler";
 export * from "./abdmTransfer";

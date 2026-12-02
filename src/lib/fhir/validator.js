@@ -189,7 +189,7 @@ export function validateFhirBundle(bundle, options) {
  * Extract patient reference from diverse FHIR resources
  */
 export function extractPatientReference(res) {
-    // subject (Encounter, Observation, DiagnosticReport, ServiceRequest, MedicationRequest, MedicationDispense, DocumentReference)
+    // subject (Encounter, Observation, DiagnosticReport, ServiceRequest, MedicationRequest, DocumentReference)
     if (res.subject && typeof res.subject === "object") {
         const s = res.subject;
         if (typeof s.reference === "string")
@@ -291,18 +291,6 @@ function validateResourceSpecificFields(res, type, issues) {
                     code: "MISSING_INTENT",
                     field: "intent",
                     message: "MedicationRequest missing required 'intent'.",
-                    standard: "FHIR_R4_CORE",
-                });
-            }
-            break;
-        }
-        case "MedicationDispense": {
-            if (!res.status) {
-                issues.push({
-                    severity: "error",
-                    code: "MISSING_STATUS",
-                    field: "status",
-                    message: "MedicationDispense missing required 'status'.",
                     standard: "FHIR_R4_CORE",
                 });
             }

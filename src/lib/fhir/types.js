@@ -12,7 +12,6 @@ export const SUPPORTED_FHIR_RESOURCE_TYPES = [
     "DiagnosticReport",
     "ServiceRequest",
     "MedicationRequest",
-    "MedicationDispense",
     "Immunization",
     "DocumentReference",
 ];

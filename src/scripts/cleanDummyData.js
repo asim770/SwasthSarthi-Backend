@@ -19,7 +19,6 @@ export async function cleanDummyData() {
         "rahul.verma@synthetic.demo",
         "dr.ananya@synthetic.demo",
         "max.lab@synthetic.demo",
-        "apollo.rx@synthetic.demo",
         "inactive@synthetic.demo",
         "asimmaji.123456789@gmail.com",
         "majiasim.1234@gmail.com",
@@ -30,7 +29,6 @@ export async function cleanDummyData() {
         "rahul.verma@sbx",
         "dr.ananya@hpr.sbx",
         "max.lab@hfr.sbx",
-        "apollo.rx@hfr.sbx",
         "inactive.user@sbx",
         "asimmaji1234567892421@sbx",
         "majiasim12349743@sbx",
@@ -84,7 +82,6 @@ export async function cleanDummyData() {
         "SRC-LAL-001",
         "SRC-LAL-002",
         "SRC-FOR-001",
-        "SRC-FOR-002",
     ];
     const delSourceRecords = await SourceInstitutionRecord.deleteMany({
         recordId: { $nin: canonicalSourceIds },

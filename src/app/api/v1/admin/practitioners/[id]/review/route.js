@@ -15,10 +15,7 @@ const ReviewDecisionSchema = z.object({
             return "SUSPENDED";
         return val;
     }, z.enum(["APPROVED", "REJECTED", "SUSPENDED"])),
-    reason: z
-        .string()
-        .optional()
-        .default("Reviewed and processed by administrator."),
+    reason: z.preprocess((v) => (typeof v === "string" && v.trim() ? v.trim() : undefined), z.string().optional().default("Reviewed and processed by administrator.")),
 });
 export async function POST(request, { params }) {
     try {

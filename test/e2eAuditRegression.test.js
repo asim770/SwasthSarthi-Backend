@@ -9,8 +9,9 @@ import { Notification } from "@/lib/db/models/Notification";
 import { TransferredRecordCache } from "@/lib/db/models/TransferredRecordCache";
 import { Prescription } from "@/lib/db/models/Prescription";
 import { LabOrder } from "@/lib/db/models/LabOrder";
+import { HealthRecord } from "@/lib/db/models/HealthRecord";
 import { createSession } from "@/lib/auth/session";
-import { createConsentRequest, approveConsent, denyConsent, revokeConsent, createLaboratoryOrder, createPrescription, getAuthorizedFhirBundle, registerInstitution, listDiscoverablePatients, ForbiddenError, ConsentRequiredError, } from "@/lib/dal";
+import { createConsentRequest, approveConsent, denyConsent, revokeConsent, createLaboratoryOrder, createDoctorConsultation, getAuthorizedFhirBundle, registerInstitution, listDiscoverablePatients, ForbiddenError, ConsentRequiredError, } from "@/lib/dal";
 import { GET as patientInfoHandler } from "@/app/api/v1/patients/[id]/info/route";
 import { PATCH as patchConsentHandler } from "@/app/api/v1/consents/[id]/route";
 import { POST as createConsentRoute } from "@/app/api/v1/consents/route";
@@ -131,7 +132,7 @@ describe("SwasthSaarthi — E2E Functional & Security Audit Regression Suite", (
             expiresAt: new Date(Date.now() + 86400000 * 30),
         });
     });
-    it("1. Patient-approved ('APPROVED') consent authorizes createLaboratoryOrder and createPrescription", async () => {
+    it("1. Patient-approved ('APPROVED') consent authorizes createLaboratoryOrder and createDoctorConsultation", async () => {
         const now = new Date();
         const consent = await createConsentRequest(doctorPrincipal, {
             patientId: patientUser._id.toString(),
@@ -154,9 +155,13 @@ describe("SwasthSaarthi — E2E Functional & Security Audit Regression Suite", (
             priority: "ROUTINE",
         });
         assert.ok(order.orderId);
-        const rx = await createPrescription(doctorPrincipal, {
+        const consultation = await createDoctorConsultation(doctorPrincipal, {
             patientId: patientUser._id.toString(),
-            medications: [
+            symptoms: "Mild fatigue",
+            clinicalFindings: "BP normal",
+            diagnosis: "Dyslipidemia",
+            treatmentPlan: "Lipid lowering therapy",
+            prescribedMedicines: [
                 {
                     name: "Atorvastatin 10mg",
                     dosage: "10mg",
@@ -166,10 +171,18 @@ describe("SwasthSaarthi — E2E Functional & Security Audit Regression Suite", (
                 },
             ],
         });
-        assert.ok(rx.prescriptionId);
-        // Cleanup created lab order & rx
+        assert.ok(consultation.prescriptionId);
+        // Cleanup created lab order, consultation records & rx
         await LabOrder.deleteOne({ _id: order._id });
-        await Prescription.deleteOne({ _id: rx._id });
+        await Prescription.deleteOne({ prescriptionId: consultation.prescriptionId });
+        await HealthRecord.deleteMany({
+            recordId: {
+                $in: [
+                    consultation.consultationRecord.recordId,
+                    `REC-RX-${consultation.prescriptionId}`,
+                ],
+            },
+        });
         await ConsentArtifact.deleteOne({ _id: consent._id });
     });
     it("2. Doctor GET /api/v1/patients/[id]/info returns empty orders/prescriptions without consent, and returns them once approved", async () => {
@@ -187,7 +200,6 @@ describe("SwasthSaarthi — E2E Functional & Security Audit Regression Suite", (
         assert.deepEqual(body1.data.clinicalRecords, []);
         assert.deepEqual(body1.data.prescriptions, []);
         assert.deepEqual(body1.data.labOrders, []);
-        assert.deepEqual(body1.data.dispensingEvents, []);
         // Now grant consent and re-fetch
         const now = new Date();
         const consent = await createConsentRequest(doctorPrincipal, {

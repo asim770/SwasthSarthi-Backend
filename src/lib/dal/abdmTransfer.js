@@ -23,8 +23,8 @@ export async function getAuthorizedTimeline(principal, patientId, filter) {
     const patientUser = await resolvePatientUser(patientId);
     const patientObjectId = patientUser._id;
     const targetPatientId = patientObjectId.toString();
-    // Strictly block Laboratory and Pharmacy from browsing general timeline
-    if (principal.role === "laboratory" || principal.role === "pharmacy") {
+    // Strictly block Laboratory from browsing general timeline
+    if (principal.role === "laboratory") {
         await logAuditEvent({
             action: "READ_CLINICAL_RECORDS_DENIED",
             principal,

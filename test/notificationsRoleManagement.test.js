@@ -17,8 +17,6 @@ describe("SwasthSaarthi — Role-Based Notification Ownership & User Management 
     let otherDoctorUser;
     let labUser;
     let otherLabUser;
-    let pharmacyUser;
-    let otherPharmacyUser;
     let adminPrincipal;
     let otherAdminPrincipal;
     let patientPrincipal;
@@ -27,8 +25,6 @@ describe("SwasthSaarthi — Role-Based Notification Ownership & User Management 
     let otherDoctorPrincipal;
     let labPrincipal;
     let otherLabPrincipal;
-    let pharmacyPrincipal;
-    let otherPharmacyPrincipal;
     const testSuffix = Date.now().toString().slice(-6);
     before(async () => {
         await connectToDatabase();
@@ -125,29 +121,6 @@ describe("SwasthSaarthi — Role-Based Notification Ownership & User Management 
             abhaAddress: `metropolis_${testSuffix}@sbx`,
             verificationStatus: "APPROVED",
         });
-        // Create Test Pharmacy
-        pharmacyUser = await User.create({
-            name: "Apollo Pharmacy Store 1",
-            email: `test_notif_${testSuffix}_pharm@pharmacy.org`,
-            role: "pharmacy",
-            isActive: true,
-            facility: "Apollo Pharmacy",
-            phone: "+91-9876540009",
-            abhaId: `91-9000-0009-${testSuffix}`,
-            abhaAddress: `apollo_${testSuffix}@sbx`,
-            verificationStatus: "APPROVED",
-        });
-        otherPharmacyUser = await User.create({
-            name: "MedPlus Pharmacy",
-            email: `test_notif_${testSuffix}_pharm2@pharmacy.org`,
-            role: "pharmacy",
-            isActive: true,
-            facility: "MedPlus Pharmacy",
-            phone: "+91-9876540010",
-            abhaId: `91-9000-0010-${testSuffix}`,
-            abhaAddress: `medplus_${testSuffix}@sbx`,
-            verificationStatus: "APPROVED",
-        });
         // Build Principals helper
         const buildPrincipal = (u, extra = {}) => ({
             id: u._id.toString(),
@@ -170,15 +143,13 @@ describe("SwasthSaarthi — Role-Based Notification Ownership & User Management 
         otherDoctorPrincipal = buildPrincipal(otherDoctorUser);
         labPrincipal = buildPrincipal(labUser);
         otherLabPrincipal = buildPrincipal(otherLabUser);
-        pharmacyPrincipal = buildPrincipal(pharmacyUser);
-        otherPharmacyPrincipal = buildPrincipal(otherPharmacyUser);
     });
     after(async () => {
         await User.deleteMany({ email: new RegExp(`test_notif_${testSuffix}`) });
         await Notification.deleteMany({ idempotencyKey: new RegExp(`test-notif-${testSuffix}`) });
     });
     // TEST 1: Doctor Registration
-    it("Test 1: Doctor registration notifies authorized admins ONLY; patients, doctors, labs, and pharmacies do not receive it", async () => {
+    it("Test 1: Doctor registration notifies authorized admins ONLY; patients, doctors, and labs do not receive it", async () => {
         // Register a new test doctor via signup API
         const regReq = new NextRequest("http://localhost:3000/api/v1/auth/signup", {
             method: "POST",
@@ -211,10 +182,6 @@ describe("SwasthSaarthi — Role-Based Notification Ownership & User Management 
         const labNotifs = await getNotifications(labPrincipal);
         const labHasDocNotif = labNotifs.notifications.some((n) => n.title === "New Doctor Registration");
         assert.equal(labHasDocNotif, false, "Laboratory must NOT receive registration notification");
-        // Verify pharmacy does NOT receive it
-        const pharmNotifs = await getNotifications(pharmacyPrincipal);
-        const pharmHasDocNotif = pharmNotifs.notifications.some((n) => n.title === "New Doctor Registration");
-        assert.equal(pharmHasDocNotif, false, "Pharmacy must NOT receive registration notification");
     });
     // TEST 2: Laboratory Registration
     it("Test 2: Laboratory registration goes only to authorized admins; unrelated roles do not receive it", async () => {
@@ -236,39 +203,11 @@ describe("SwasthSaarthi — Role-Based Notification Ownership & User Management 
         const adminNotifs = await getNotifications(adminPrincipal);
         const labNotif = adminNotifs.notifications.find((n) => n.title === "New Laboratory Registration" && n.message.includes("Thyrocare Diagnostics"));
         assert.ok(labNotif, "Admin must receive Laboratory Registration notification");
-        // Verify Patient, Doctor, and Pharmacy do not receive it
+        // Verify Patient and Doctor do not receive it
         const patientNotifs = await getNotifications(patientPrincipal);
         assert.equal(patientNotifs.notifications.some((n) => n.title === "New Laboratory Registration"), false);
         const docNotifs = await getNotifications(doctorPrincipal);
         assert.equal(docNotifs.notifications.some((n) => n.title === "New Laboratory Registration"), false);
-        const pharmNotifs = await getNotifications(pharmacyPrincipal);
-        assert.equal(pharmNotifs.notifications.some((n) => n.title === "New Laboratory Registration"), false);
-    });
-    // TEST 3: Pharmacy Registration
-    it("Test 3: Pharmacy registration goes only to authorized admins; unrelated roles do not receive it", async () => {
-        const regReq = new NextRequest("http://localhost:3000/api/v1/auth/signup", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-                role: "pharmacy",
-                name: "MedLife Express Pharmacy",
-                email: `test_notif_${testSuffix}_newpharm@pharmacy.org`,
-                password: "Password123#Secure",
-                phone: "+91-9876540013",
-                organizationName: "MedLife Pharmacy",
-            }),
-        });
-        const regRes = await signupHandler(regReq);
-        assert.equal(regRes.status, 201);
-        // Verify Admin received it
-        const adminNotifs = await getNotifications(adminPrincipal);
-        const pharmNotif = adminNotifs.notifications.find((n) => n.title === "New Pharmacy Registration" && n.message.includes("MedLife Pharmacy"));
-        assert.ok(pharmNotif, "Admin must receive Pharmacy Registration notification");
-        // Verify Patient and Doctor do not receive it
-        const patientNotifs = await getNotifications(patientPrincipal);
-        assert.equal(patientNotifs.notifications.some((n) => n.title === "New Pharmacy Registration"), false);
-        const docNotifs = await getNotifications(doctorPrincipal);
-        assert.equal(docNotifs.notifications.some((n) => n.title === "New Pharmacy Registration"), false);
     });
     // TEST 4: Patient Medical Report
     it("Test 4: Patient medical report notification is delivered to the intended patient only", async () => {

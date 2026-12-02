@@ -11,7 +11,6 @@ import { POST as consentsHandler } from "../src/app/api/v1/consents/route";
 import { PATCH as consentDecisionHandler } from "../src/app/api/v1/consents/[id]/route";
 import { POST as consultationHandler } from "../src/app/api/v1/records/consultations/route";
 import { POST as directLabReportHandler } from "../src/app/api/v1/laboratory/reports/route";
-import { POST as dispenseHandler } from "../src/app/api/v1/pharmacy/dispenses/route";
 import { GET as patientInfoHandler } from "../src/app/api/v1/patients/[id]/info/route";
 async function createAuthenticatedSession(user) {
     const res = await createSession(user._id, user.role);
@@ -27,8 +26,6 @@ describe("SwasthSaarthi — Role-Based Healthcare System & Unified Medical Recor
     let doctorCookie;
     let labUser;
     let labCookie;
-    let pharmacyUser;
-    let pharmacyCookie;
     let createdConsentId;
     let createdPrescriptionId;
     before(async () => {
@@ -40,7 +37,6 @@ describe("SwasthSaarthi — Role-Based Healthcare System & Unified Medical Recor
                     "pooja.hegde.unified@example.com",
                     "dr.vikram.seth@example.com",
                     "drlal.metropolis@example.com",
-                    "apollo.carepharm@example.com",
                     "private.patient@synthetic.demo",
                 ],
             },
@@ -142,7 +138,7 @@ describe("SwasthSaarthi — Role-Based Healthcare System & Unified Medical Recor
         const body = await res.json();
         assert.match(body.error.message, /Account verification pending/);
     });
-    test("4. Administrator reviews and approves Doctor, Laboratory, and Pharmacy accounts", async () => {
+    test("4. Administrator reviews and approves Doctor and Laboratory accounts", async () => {
         // Register Lab
         const labReq = new NextRequest("http://localhost:3000/api/v1/auth/signup", {
             method: "POST",
@@ -163,26 +159,6 @@ describe("SwasthSaarthi — Role-Based Healthcare System & Unified Medical Recor
         const labRes = await signupHandler(labReq);
         const labBody = await labRes.json();
         labUser = await User.findById(labBody.data.user.id);
-        // Register Pharmacy
-        const pharmReq = new NextRequest("http://localhost:3000/api/v1/auth/signup", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-                role: "pharmacy",
-                name: "Apollo Care Pharmacy",
-                email: "apollo.carepharm@example.com",
-                password: "PharmPassword123!",
-                confirmPassword: "PharmPassword123!",
-                phone: "+91-9876543214",
-                organizationName: "Apollo Care Pharmacy",
-                registrationNumber: "DL-20B-10829",
-                authorizedRepresentative: "Anita Roy (Lead Pharmacist)",
-                address: "Gate 2 Apollo Hospital, New Delhi",
-            }),
-        });
-        const pharmRes = await signupHandler(pharmReq);
-        const pharmBody = await pharmRes.json();
-        pharmacyUser = await User.findById(pharmBody.data.user.id);
         // Administrator approves Doctor
         const approveDocReq = new NextRequest(`http://localhost:3000/api/v1/admin/practitioners/${doctorUser._id}/review`, {
             method: "POST",
@@ -209,18 +185,6 @@ describe("SwasthSaarthi — Role-Based Healthcare System & Unified Medical Recor
         assert.equal(labApproveRes.status, 200);
         labUser = await User.findById(labUser._id);
         labCookie = await createAuthenticatedSession(labUser);
-        // Administrator approves Pharmacy
-        const approvePharmReq = new NextRequest(`http://localhost:3000/api/v1/admin/practitioners/${pharmacyUser._id}/review`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json", Cookie: adminCookie },
-            body: JSON.stringify({ decision: "APPROVED", reason: "Drug License verified" }),
-        });
-        const pharmApproveRes = await reviewPractitionerHandler(approvePharmReq, {
-            params: Promise.resolve({ id: pharmacyUser._id.toString() }),
-        });
-        assert.equal(pharmApproveRes.status, 200);
-        pharmacyUser = await User.findById(pharmacyUser._id);
-        pharmacyCookie = await createAuthenticatedSession(pharmacyUser);
     });
     test("5. Doctor searches patient using Patient ID and receives minimum non-sensitive info", async () => {
         const req = new NextRequest(`http://localhost:3000/api/v1/patients/by-patient-id/${patientIdGenerated}`, {
@@ -243,7 +207,7 @@ describe("SwasthSaarthi — Role-Based Healthcare System & Unified Medical Recor
             body: JSON.stringify({
                 patientId: patientUser._id.toString(),
                 purpose: "Comprehensive Cardiology Evaluation",
-                hiTypes: ["DiagnosticReport", "Encounter", "MedicationRequest", "MedicationDispense"],
+                hiTypes: ["DiagnosticReport", "Encounter", "MedicationRequest"],
                 dateRangeFrom: new Date(Date.now() - 365 * 86400000).toISOString(),
                 dateRangeTo: new Date().toISOString(),
                 expireDurationDays: 14,
@@ -357,25 +321,8 @@ describe("SwasthSaarthi — Role-Based Healthcare System & Unified Medical Recor
         assert.ok(body.data.healthRecord);
         assert.equal(body.data.healthRecord.resourceType, "DiagnosticReport");
     });
-    test("9. Pharmacy searches active prescription by Patient ID and submits medicine dispensing record", async () => {
+    test("10. Patient Dashboard fetches unified records — all doctor reports, lab results, and prescriptions are present", async () => {
         assert.ok(createdPrescriptionId);
-        const req = new NextRequest("http://localhost:3000/api/v1/pharmacy/dispenses", {
-            method: "POST",
-            headers: { "Content-Type": "application/json", Cookie: pharmacyCookie },
-            body: JSON.stringify({
-                prescriptionId: createdPrescriptionId,
-                quantityToDispense: 30,
-                batchNumber: "BATCH-TELM-2026",
-                notes: "Dispensed 30 tablets of Telmisartan 40mg. Advised on dosage compliance.",
-            }),
-        });
-        const res = await dispenseHandler(req);
-        assert.equal(res.status, 201);
-        const body = await res.json();
-        assert.equal(body.data.prescription.status, "DISPENSED");
-        assert.equal(body.data.dispensingEvent.quantityDispensed, 30);
-    });
-    test("10. Patient Dashboard fetches unified records — all doctor reports, lab results, prescriptions, and dispensations are present", async () => {
         const req = new NextRequest(`http://localhost:3000/api/v1/patients/${patientIdGenerated}/info`, {
             method: "GET",
             headers: { Cookie: patientCookie },
@@ -392,8 +339,6 @@ describe("SwasthSaarthi — Role-Based Healthcare System & Unified Medical Recor
         assert.ok(recordTypes.includes("DiagnosticReport")); // Lab Report
         assert.ok(recordTypes.includes("MedicationRequest")); // Doctor Prescription
         assert.ok(body.data.prescriptions.length >= 1);
-        assert.ok(body.data.dispensingEvents.length >= 1);
-        assert.equal(body.data.dispensingEvents[0].batchNumber, "BATCH-TELM-2026");
     });
     test("11. Security: Patient cannot access another patient's medical records (IDOR protection)", async () => {
         const anotherPatient = await User.create({

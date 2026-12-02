@@ -40,16 +40,6 @@ export const DEMO_IDENTITIES = [
         facility: "Max Super Speciality Hospital, Saket",
     },
     {
-        abhaId: "HFR-BLR-PHARM-042",
-        abhaAddress: "apollo.rx@hfr.sbx",
-        name: "Apollo Pharmacy Dispensation Hub",
-        role: "pharmacy",
-        isActive: true,
-        phone: "+91-9876543213",
-        email: "apollo.rx@synthetic.demo",
-        facility: "Apollo Health City",
-    },
-    {
         abhaId: "ADMIN-SHA-2026-001",
         abhaAddress: "admin.neha@swasth.sbx",
         name: "Neha Kapoor",
@@ -195,7 +185,7 @@ export async function seedDemoIdentities() {
                 orderedAt: new Date(),
             });
         }
-        // 6. Seed Prescription for Apollo Pharmacy
+        // 6. Seed Prescription record
         const prescriptionExists = await Prescription.findOne({
             prescriptionId: "RX-2026-0042",
         });
@@ -483,30 +473,6 @@ export async function seedDemoIdentities() {
                     occurrenceDateTime: "2026-09-14T15:20:00Z",
                     lotNumber: "FL2026-99A",
                     primarySource: true,
-                },
-            },
-            {
-                recordId: "SRC-FOR-002",
-                institutionId: "HIP-FORTIS-004",
-                institutionName: "Fortis Hospital, Bannerghatta Road",
-                institutionType: "speciality",
-                patientAbhaId: patient.abhaId,
-                patientAbhaAddress: patient.abhaAddress,
-                patientName: patient.name,
-                careContextId: "FORTIS-BLR-IMM-2026-1092",
-                careContextDescription: "Hospital Pharmacy Medication Dispensation",
-                resourceType: "MedicationDispense",
-                recordDate: new Date("2026-09-15T10:00:00Z"),
-                status: "completed",
-                isMockData: true,
-                fhirResource: {
-                    resourceType: "MedicationDispense",
-                    id: "DISP-FOR-2026-904",
-                    status: "completed",
-                    medicationCodeableConcept: { text: "Ramipril 2.5mg Capsule (30 Capsules)" },
-                    subject: { reference: `Patient/${patient._id.toString()}`, display: patient.name },
-                    whenHandedOver: "2026-09-15T10:00:00Z",
-                    quantity: { value: 30, unit: "capsules" },
                 },
             },
         ];

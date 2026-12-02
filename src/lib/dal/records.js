@@ -20,8 +20,8 @@ export async function getHealthRecordsForPatient(principal, patientId, filter) {
     const patient = await resolvePatientUser(patientId);
     const patientObjectId = patient._id;
     const targetPatientId = patientObjectId.toString();
-    // 1. Strictly block Laboratory and Pharmacy from general longitudinal record browsing
-    if (principal.role === "laboratory" || principal.role === "pharmacy") {
+    // 1. Strictly block Laboratory from general longitudinal record browsing
+    if (principal.role === "laboratory") {
         await logAuditEvent({
             action: "READ_CLINICAL_RECORDS_DENIED",
             principal,
@@ -283,7 +283,6 @@ export async function createDoctorConsultation(principal, input) {
                 "DiagnosticReport",
                 "Observation",
                 "MedicationRequest",
-                "MedicationDispense",
                 "Encounter",
                 "Immunization",
                 "DocumentReference",
@@ -292,7 +291,6 @@ export async function createDoctorConsultation(principal, input) {
                 "DiagnosticReport",
                 "Observation",
                 "MedicationRequest",
-                "MedicationDispense",
                 "Encounter",
                 "Immunization",
                 "DocumentReference",

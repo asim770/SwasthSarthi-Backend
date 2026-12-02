@@ -21,7 +21,7 @@ const SessionSchema = new Schema({
     role: {
         type: String,
         required: true,
-        enum: ["patient", "doctor", "laboratory", "pharmacy", "admin"],
+        enum: ["patient", "doctor", "laboratory", "admin"],
         index: true,
     },
     csrfSecret: {

@@ -26,7 +26,6 @@ export async function GET(request, { params }) {
         let consents = [];
         let prescriptions = [];
         let labOrders = [];
-        let dispensingEvents = [];
         if (principal.role === "patient" || principal.role === "doctor") {
             try {
                 clinicalRecords = await getHealthRecordsForPatient(principal, id);
@@ -65,12 +64,6 @@ export async function GET(request, { params }) {
                     .sort({ orderedAt: -1 })
                     .limit(20)
                     .lean();
-                // Fetch pharmacy dispensing events linked to this patient
-                const { DispensingEvent } = await import("@/lib/db/models/DispensingEvent");
-                dispensingEvents = await DispensingEvent.find({ patientId: patientObjectId })
-                    .sort({ dispensedAt: -1 })
-                    .limit(20)
-                    .lean();
             }
         }
         return apiSuccess({
@@ -80,13 +73,11 @@ export async function GET(request, { params }) {
                 totalConsents: consents.length,
                 totalPrescriptions: prescriptions.length,
                 totalLabOrders: labOrders.length,
-                totalDispensingEvents: dispensingEvents.length,
             },
             clinicalRecords,
             consents,
             prescriptions,
             labOrders,
-            dispensingEvents,
         }, request, { status: 200 });
     }
     catch (err) {

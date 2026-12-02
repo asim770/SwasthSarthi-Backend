@@ -7,7 +7,7 @@ export async function OPTIONS(request) {
 }
 const RegisterInstitutionSchema = z.object({
     name: z.string().min(2, "Institution name must be at least 2 characters."),
-    type: z.enum(["HOSPITAL", "LABORATORY", "PHARMACY", "CLINIC"]),
+    type: z.enum(["HOSPITAL", "LABORATORY", "CLINIC"]),
     facilityId: z.string().min(3, "Facility ID must be at least 3 characters."),
     address: z.string().optional(),
     city: z.string().optional(),
