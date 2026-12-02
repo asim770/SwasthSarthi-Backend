@@ -2,6 +2,7 @@ import { z } from "zod";
 import { requireAuthenticatedUser, getLaboratorySubmittedReports, uploadDirectLaboratoryReport, handleDalError, } from "@/lib/dal";
 import { apiSuccess, apiError } from "@/lib/api/response";
 import { handleCorsPreflight } from "@/lib/api/cors";
+const SAFE_DATA_URL_REGEX = /^data:(application\/pdf|image\/(?:png|jpeg|jpg|webp));base64,[A-Za-z0-9+/=]+$/i;
 const observationItemSchema = z.object({
     code: z.string().optional(),
     name: z.string().min(1),
@@ -27,6 +28,11 @@ const directReportSchema = z.object({
         url: z.string().optional(),
         mimeType: z.string().optional(),
         size: z.number().optional(),
+        dataUrl: z
+            .string()
+            .max(6_000_000, "Attachment exceeds maximum size (4 MB)")
+            .regex(SAFE_DATA_URL_REGEX, "Only PDF, PNG, JPG, and WEBP attachments are supported")
+            .optional(),
     })
         .optional(),
     notes: z.string().optional(),
