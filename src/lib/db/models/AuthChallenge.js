@@ -68,7 +68,7 @@ const AuthChallengeSchema = new Schema({
     },
     status: {
         type: String,
-        enum: ["PENDING", "CONSUMED", "EXPIRED", "EXHAUSTED"],
+        enum: ["PENDING", "VERIFIED", "CONSUMED", "EXPIRED", "EXHAUSTED"],
         default: "PENDING",
         index: true,
     },
@@ -76,6 +76,23 @@ const AuthChallengeSchema = new Schema({
         type: Date,
         required: true,
         index: true,
+    },
+    verifiedAt: {
+        type: Date,
+    },
+    resetTokenHash: {
+        type: String,
+        index: true,
+    },
+    resetTokenExpiresAt: {
+        type: Date,
+    },
+    resendCount: {
+        type: Number,
+        default: 0,
+    },
+    lastResentAt: {
+        type: Date,
     },
     consumedAt: {
         type: Date,

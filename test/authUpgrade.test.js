@@ -7,7 +7,11 @@ import { POST as signupHandler } from "../src/app/api/v1/auth/signup/route";
 import { POST as loginHandler } from "../src/app/api/v1/auth/login/route";
 import { POST as verifyEmailHandler } from "../src/app/api/v1/auth/verify-email/route";
 import { POST as forgotPasswordHandler } from "../src/app/api/v1/auth/forgot-password/route";
+import { POST as verifyResetOtpHandler } from "../src/app/api/v1/auth/verify-reset-otp/route";
 import { POST as resetPasswordHandler } from "../src/app/api/v1/auth/reset-password/route";
+import { passwordResetService, clearPasswordResetState } from "../src/lib/auth/passwordResetService";
+import { setEmailTransporter, resetEmailTransporter } from "../src/lib/email";
+import { AuthChallenge } from "../src/lib/db/models/AuthChallenge";
 import { NextRequest } from "next/server";
 describe("SwasthSaarthi — Authentication System Upgrade Suite", () => {
     before(async () => {
@@ -210,63 +214,91 @@ describe("SwasthSaarthi — Authentication System Upgrade Suite", () => {
         const body = await res.json();
         assert.equal(body.error.code, "EMAIL_ALREADY_EXISTS");
     });
-    test("10. Forgot Password workflow sends OTP and allows password reset", async () => {
+    test("10. Forgot Password workflow sends Email OTP, verifies OTP, and allows password reset", async () => {
         const targetPid = manualPatientId || "PID-10000001";
-        // 10a. Request password reset
-        const forgotReq = new NextRequest("http://localhost:3000/api/v1/auth/forgot-password", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-                identifier: targetPid,
-            }),
+        const targetEmail = "test.manual.patient@example.com";
+        clearPasswordResetState();
+        await AuthChallenge.deleteMany({ destination: targetEmail, purpose: "PASSWORD_RESET" });
+        let capturedOtp = "";
+        passwordResetService.resetEmailProvider();
+        setEmailTransporter({
+            verify: async () => true,
+            sendMail: async (mailOptions) => {
+                const match = String(mailOptions?.text || "").match(/verification code is:\s*(\d{6})/i);
+                if (match) {
+                    capturedOtp = match[1];
+                }
+                return {
+                    messageId: "<smtp_upgrade_test_1@swaasthsaarthi.test>",
+                    accepted: [mailOptions.to],
+                    rejected: [],
+                };
+            },
         });
-        const forgotRes = await forgotPasswordHandler(forgotReq);
-        assert.equal(forgotRes.status, 200);
-        const forgotBody = await forgotRes.json();
-        assert.ok(forgotBody.data.challengeId);
-        const resetOtp = forgotBody.data.devOtp || "123456";
-        // 10b. Complete password reset
-        const resetReq = new NextRequest("http://localhost:3000/api/v1/auth/reset-password", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-                challengeId: forgotBody.data.challengeId,
-                otp: resetOtp,
-                newPassword: "BrandNewPassword2026!",
-            }),
-        });
-        let resetRes;
         try {
-            resetRes = await resetPasswordHandler(resetReq);
+            // 10a. Request password reset OTP
+            const forgotReq = new NextRequest("http://localhost:3000/api/v1/auth/forgot-password", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    email: targetEmail,
+                }),
+            });
+            const forgotRes = await forgotPasswordHandler(forgotReq);
+            assert.equal(forgotRes.status, 200);
+            const forgotBody = await forgotRes.json();
+            assert.equal(forgotBody.data.devOtp, undefined);
+            assert.match(capturedOtp, /^\d{6}$/);
+            // 10b. Verify OTP and obtain single-use resetToken
+            const verifyReq = new NextRequest("http://localhost:3000/api/v1/auth/verify-reset-otp", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    email: targetEmail,
+                    otp: capturedOtp,
+                }),
+            });
+            const verifyRes = await verifyResetOtpHandler(verifyReq);
+            assert.equal(verifyRes.status, 200);
+            const verifyBody = await verifyRes.json();
+            assert.ok(verifyBody.data.resetToken);
+            // 10c. Complete password reset
+            const resetReq = new NextRequest("http://localhost:3000/api/v1/auth/reset-password", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    resetToken: verifyBody.data.resetToken,
+                    newPassword: "BrandNewPassword2026!",
+                }),
+            });
+            const resetRes = await resetPasswordHandler(resetReq);
+            assert.equal(resetRes.status, 200);
+            // 10d. Old password is now rejected
+            const oldLoginReq = new NextRequest("http://localhost:3000/api/v1/auth/login", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    identifier: targetPid,
+                    password: "StrongPassword123!",
+                }),
+            });
+            const oldLoginRes = await loginHandler(oldLoginReq);
+            assert.equal(oldLoginRes.status, 401);
+            // 10e. New password succeeds
+            const newLoginReq = new NextRequest("http://localhost:3000/api/v1/auth/login", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    identifier: targetPid,
+                    password: "BrandNewPassword2026!",
+                }),
+            });
+            const newLoginRes = await loginHandler(newLoginReq);
+            assert.equal(newLoginRes.status, 200);
         }
-        catch (e) {
-            console.error("resetPasswordHandler threw:", e);
+        finally {
+            resetEmailTransporter();
+            passwordResetService.resetEmailProvider();
         }
-        if (resetRes?.status !== 200) {
-            console.error("resetRes status:", resetRes?.status, await resetRes?.json());
-        }
-        assert.equal(resetRes.status, 200);
-        // 10c. Old password is now rejected
-        const oldLoginReq = new NextRequest("http://localhost:3000/api/v1/auth/login", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-                identifier: targetPid,
-                password: "StrongPassword123!",
-            }),
-        });
-        const oldLoginRes = await loginHandler(oldLoginReq);
-        assert.equal(oldLoginRes.status, 401);
-        // 10d. New password succeeds
-        const newLoginReq = new NextRequest("http://localhost:3000/api/v1/auth/login", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-                identifier: targetPid,
-                password: "BrandNewPassword2026!",
-            }),
-        });
-        const newLoginRes = await loginHandler(newLoginReq);
-        assert.equal(newLoginRes.status, 200);
     });
 });
